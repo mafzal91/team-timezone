@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { useLocalStorage } from "@uidotdev/usehooks"
-import { UserPlusIcon, Trash2Icon, PencilIcon } from "lucide-react"
+import { UserPlusIcon, Trash2Icon, PencilIcon, ArrowUpDownIcon, ArrowUpIcon, ArrowDownIcon } from "lucide-react"
 
 import type { Person } from "@/lib/types"
 import { getTimezoneLabel } from "@/lib/timezones"
@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 
 const TIME_FORMAT_KEY = "team-timezone-time-format"
+const SORT_ORDER_KEY = "team-timezone-sort-order"
 
 /** true = 24h (military), false = 12h (civilian) */
 function useTimeFormat() {
@@ -106,6 +107,19 @@ function App() {
     d.setHours(hours, minutes, 0, 0)
     return d
   }, [customTimeValue])
+  const [sortOrder, setSortOrder] = useLocalStorage<'asc' | 'desc' | null>(SORT_ORDER_KEY, null)
+
+  const sortedPeople = useMemo(() => {
+    if (!sortOrder) return people
+    const ref = customTime ?? new Date()
+    return [...people].sort((a, b) => {
+      const getTime = (tz: string) =>
+        new Date(ref.toLocaleString('en-US', { timeZone: tz })).getTime()
+      const diff = getTime(a.timezone) - getTime(b.timezone)
+      return sortOrder === 'asc' ? diff : -diff
+    })
+  }, [people, sortOrder, customTime])
+
   const [editingPerson, setEditingPerson] = useState<Person | null>(null)
   /** ID of person pending delete (double-confirm state); when set, AlertDialog is open */
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null)
@@ -235,12 +249,30 @@ function App() {
                     <th className="px-4 py-3 font-medium">Name</th>
                     <th className="px-4 py-3 font-medium">Location</th>
                     <th className="px-4 py-3 font-medium">Date</th>
-                    <th className="px-4 py-3 font-medium">Time</th>
+                    <th
+                      className="px-4 py-3 font-medium cursor-pointer select-none hover:bg-muted/70"
+                      onClick={() =>
+                        setSortOrder((prev) =>
+                          prev === null ? 'asc' : prev === 'asc' ? 'desc' : null
+                        )
+                      }
+                    >
+                      <div className="flex items-center gap-1">
+                        Time
+                        {sortOrder === 'asc' ? (
+                          <ArrowUpIcon size={13} />
+                        ) : sortOrder === 'desc' ? (
+                          <ArrowDownIcon size={13} />
+                        ) : (
+                          <ArrowUpDownIcon size={13} className="text-muted-foreground" />
+                        )}
+                      </div>
+                    </th>
                     <th className="w-12 px-4 py-3" aria-label="Actions" />
                   </tr>
                 </thead>
                 <tbody>
-                  {people.map((person) => (
+                  {sortedPeople.map((person) => (
                     <tr
                       key={person.id}
                       className="border-b border-border last:border-b-0 hover:bg-muted/30 transition-colors"
